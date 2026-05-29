@@ -1,0 +1,133 @@
+{
+  "description": "Customer Support Agent — LangFlow companion flow mirroring the LangGraph pipeline (triage -> retrieve -> respond). Import into LangFlow then connect to the same KB folder.",
+  "name": "Support Agent (LangFlow)",
+  "id": "support-agent-langflow-v1",
+  "data": {
+    "nodes": [
+      {
+        "id": "ChatInput-1",
+        "type": "genericNode",
+        "position": {"x": 80, "y": 240},
+        "data": {
+          "type": "ChatInput",
+          "node": {
+            "display_name": "User message",
+            "description": "Incoming customer message",
+            "template": {"input_value": {"type": "str", "value": ""}}
+          }
+        }
+      },
+      {
+        "id": "Prompt-Triage",
+        "type": "genericNode",
+        "position": {"x": 360, "y": 80},
+        "data": {
+          "type": "Prompt",
+          "node": {
+            "display_name": "Triage prompt",
+            "template": {
+              "template": {
+                "type": "str",
+                "value": "Classify this support message into one of: billing, technical, account, refund, escalate, general. Also give a 0-1 frustration score.\n\nMessage: {input}"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "LLM-Triage",
+        "type": "genericNode",
+        "position": {"x": 640, "y": 80},
+        "data": {
+          "type": "AnthropicModel",
+          "node": {
+            "display_name": "Claude (triage)",
+            "template": {
+              "model": {"type": "str", "value": "claude-sonnet-4-5"},
+              "temperature": {"type": "float", "value": 0.0}
+            }
+          }
+        }
+      },
+      {
+        "id": "VectorStore-1",
+        "type": "genericNode",
+        "position": {"x": 360, "y": 320},
+        "data": {
+          "type": "Chroma",
+          "node": {
+            "display_name": "KB vector store",
+            "template": {
+              "collection_name": {"type": "str", "value": "support_kb"},
+              "persist_directory": {"type": "str", "value": "./chroma_db"}
+            }
+          }
+        }
+      },
+      {
+        "id": "Retriever-1",
+        "type": "genericNode",
+        "position": {"x": 640, "y": 320},
+        "data": {
+          "type": "VectorStoreRetriever",
+          "node": {
+            "display_name": "KB retriever",
+            "template": {"k": {"type": "int", "value": 4}}
+          }
+        }
+      },
+      {
+        "id": "Prompt-Responder",
+        "type": "genericNode",
+        "position": {"x": 920, "y": 240},
+        "data": {
+          "type": "Prompt",
+          "node": {
+            "display_name": "Responder prompt",
+            "template": {
+              "template": {
+                "type": "str",
+                "value": "You are a concise, friendly support agent. Use these KB snippets to answer. If they don't cover it, offer to escalate.\n\nCategory: {category}\nKB:\n{context}\n\nUser: {input}"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "LLM-Responder",
+        "type": "genericNode",
+        "position": {"x": 1200, "y": 240},
+        "data": {
+          "type": "AnthropicModel",
+          "node": {
+            "display_name": "Claude (responder)",
+            "template": {
+              "model": {"type": "str", "value": "claude-sonnet-4-5"},
+              "temperature": {"type": "float", "value": 0.3}
+            }
+          }
+        }
+      },
+      {
+        "id": "ChatOutput-1",
+        "type": "genericNode",
+        "position": {"x": 1480, "y": 240},
+        "data": {
+          "type": "ChatOutput",
+          "node": {"display_name": "Reply", "template": {}}
+        }
+      }
+    ],
+    "edges": [
+      {"id": "e1", "source": "ChatInput-1", "target": "Prompt-Triage", "sourceHandle": "message", "targetHandle": "input"},
+      {"id": "e2", "source": "Prompt-Triage", "target": "LLM-Triage", "sourceHandle": "prompt", "targetHandle": "input"},
+      {"id": "e3", "source": "LLM-Triage", "target": "Prompt-Responder", "sourceHandle": "text", "targetHandle": "category"},
+      {"id": "e4", "source": "ChatInput-1", "target": "Retriever-1", "sourceHandle": "message", "targetHandle": "query"},
+      {"id": "e5", "source": "VectorStore-1", "target": "Retriever-1", "sourceHandle": "vectorstore", "targetHandle": "vectorstore"},
+      {"id": "e6", "source": "Retriever-1", "target": "Prompt-Responder", "sourceHandle": "documents", "targetHandle": "context"},
+      {"id": "e7", "source": "ChatInput-1", "target": "Prompt-Responder", "sourceHandle": "message", "targetHandle": "input"},
+      {"id": "e8", "source": "Prompt-Responder", "target": "LLM-Responder", "sourceHandle": "prompt", "targetHandle": "input"},
+      {"id": "e9", "source": "LLM-Responder", "target": "ChatOutput-1", "sourceHandle": "text", "targetHandle": "input"}
+    ]
+  }
+}
